@@ -7,7 +7,7 @@ individually assigned and temporally evolving energy landscapes."
 The Docker setup is designed to:
 
 * Build a multi-stage Docker image that compiles the project and prepares a runtime environment.
-* Provide a convenient workflow (`flight.sh`) to clean, build, launch, and attach to the container in one shot.
+* Provide a workflow (`flight.sh`) to build, replace this checkout's stopped container, launch, and attach.
 * Bind-mount the repository into the container so that you can edit files on the host and run them inside Docker.
 
 ---
@@ -116,10 +116,12 @@ cd work/docker_build
 
 This single command:
 
-1. Removes old containers and the `joint` image.
-2. Builds the `joint` Docker image.
+1. Builds the `joint` Docker image and stops if the build fails.
+2. Removes a stopped or not-yet-started `joint` container only after verifying it belongs to this checkout.
 3. Launches a container named `joint` with the repository bind-mounted to `/home/ubuntu/polyfem`.
 4. Attaches you to an interactive shell inside the container.
+
+Running containers, other checkouts, and volumes are not removed. If this checkout's `joint` is already running, use `./enter.sh` to attach. Save anything you need from the old container's writable layer before replacing it; use the bind-mounted checkout for persistent work.
 
 ---
 
@@ -167,13 +169,13 @@ If the container is stopped but still exists, the script starts it first and the
 
 ### clean.sh
 
-Removes stopped/created containers and deletes the `joint` image:
+Removes only the exact `joint` container in the current Docker context if it is `exited` or `created`, uses the `joint` image, and bind-mounts this checkout at `/home/ubuntu/polyfem`:
 
 ```bash
 ./clean.sh
 ```
 
-If no containers are found, Docker may print a harmless warning about missing arguments.
+Older unlabeled containers are checked using the same exact name, image, and bind mount. An unrelated or running `joint` container is refused, and no images or volumes are removed. Preserved anonymous volumes are not automatically attached to the replacement container.
 
 ---
 
@@ -187,8 +189,8 @@ All-in-one convenience script:
 
 This runs, in order:
 
-1. `clean.sh`
-2. `docker_build.sh` (with logging enabled)
+1. `docker_build.sh` (with logging enabled)
+2. `clean.sh`
 3. `launch.sh`
 4. `enter.sh`
 
@@ -216,10 +218,7 @@ cd work/docker_build
 
 ```bash
 cd work/docker_build
-./clean.sh
-./docker_build.sh
-./launch.sh
-./enter.sh
+./docker_build.sh && ./clean.sh && ./launch.sh && ./enter.sh
 ```
 
 ---
